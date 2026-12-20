@@ -1,6 +1,6 @@
 /* Dropline look: dark grey, white and one blue. Blue means "do this next" or "this is on". */
 @font-face{font-family:Onest;src:url(fonts/onest.woff2) format("woff2");font-weight:100 900;font-display:swap}
-:root{--ink:#141416;--card:#1b1b1e;--raise:#26262a;--line:#ffffff1f;--text:#f4f4f5;--dim:#b8b8c0;--sun:#2f6bff;--on-sun:#fff;--soft:#7ba2ff;--gold:#7ba2ff;--mint:#7ba2ff;--pink:#2f6bff;--pad:16px;--side:344px;--display:Onest,"Segoe UI",sans-serif}
+:root{--ink:#141416;--card:#1b1b1e;--raise:#26262a;--line:#ffffff1f;--text:#f4f4f5;--dim:#b8b8c0;--sun:#2f6bff;--on-sun:#fff;--soft:#7ba2ff;--gold:#7ba2ff;--mint:#7ba2ff;--pink:#2f6bff;--pad:16px;--side:424px;--display:Onest,"Segoe UI",sans-serif}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;background:var(--ink);color:var(--text);font:500 15px/1.45 Onest,"Segoe UI",sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
 button,input{font:inherit;color:inherit}
@@ -14,7 +14,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 .leaflet-interactive{cursor:pointer}
 .planning .leaflet-container,.planning .leaflet-interactive{cursor:crosshair}
 
-#side{position:absolute;z-index:1000;top:var(--pad);left:var(--pad);bottom:var(--pad);width:var(--side);display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:0 24px 70px #00000080;overflow:hidden;transition:transform .38s cubic-bezier(.2,.8,.2,1),opacity .25s}
+#side{position:absolute;z-index:1000;top:var(--pad);left:var(--pad);bottom:var(--pad);width:var(--side);display:grid;grid-template:auto auto auto minmax(0,1fr) auto / 82px minmax(0,1fr);background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:0 24px 70px #00000080;overflow:hidden;transition:transform .38s cubic-bezier(.2,.8,.2,1),opacity .25s}
 .folded #side{transform:translateX(calc(-100% - 24px));opacity:0;visibility:hidden;transition:transform .38s cubic-bezier(.2,.8,.2,1),opacity .25s,visibility 0s .38s}
 #side header{display:flex;align-items:center;justify-content:space-between;padding:15px 12px 12px 17px;flex:none}
 .brand{display:flex;align-items:center;gap:11px;color:inherit;text-decoration:none}
@@ -35,10 +35,14 @@ kbd{font:600 12px Onest,sans-serif;color:var(--dim);border:1px solid var(--line)
 #hits button:hover,#places button:hover{background:#ffffff14}
 #hits small,#places small{color:var(--dim);white-space:nowrap}
 #hits p{margin:8px 11px;color:var(--dim)}
-#side nav{display:flex;gap:20px;margin:16px 18px 0;border-bottom:1px solid var(--line);flex:none}
-#side nav button{padding:8px 0 11px;font-weight:650;color:var(--dim);border-bottom:3px solid transparent;margin-bottom:-1px}
-#side nav [aria-selected=true]{color:#fff;border-color:var(--sun)}
-#side section{flex:1;overflow:auto;padding:14px;scrollbar-width:thin;scrollbar-color:#ffffff30 transparent}
+#side>*{grid-column:2}
+#side nav{grid-column:1;grid-row:1/-1;display:flex;flex-direction:column;gap:4px;padding:15px 7px;background:#141416;border-right:1px solid var(--line)}
+#side nav button{display:grid;justify-items:center;gap:5px;padding:11px 0 9px;border-radius:14px;font-size:12.5px;font-weight:650;color:var(--dim);transition:background .16s,color .16s}
+#side nav button:hover{background:#ffffff0f;color:#fff}
+#side nav [aria-selected=true]{background:var(--sun);color:#fff}
+#side nav svg{width:22px}
+#side header{grid-row:1}#search{grid-row:2}#hits{grid-row:3}footer{grid-row:5}
+#side section{grid-row:4;overflow:auto;padding:14px;scrollbar-width:thin;scrollbar-color:#ffffff30 transparent}
 .row{display:flex;gap:8px;margin-bottom:10px}
 .row button{flex:1;padding:9px;border-radius:12px;background:#ffffff10;font-weight:650;font-size:14px;transition:background .15s}
 .row button:hover{background:#ffffff1f}
@@ -154,7 +158,8 @@ body:not(.folded) #hud{left:calc(50% + (var(--side) + var(--pad))/2)}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 @media(max-width:720px){
   :root{--pad:10px}
-  #side{top:auto;width:auto;right:var(--pad);height:56vh;height:56dvh}
+  #side{top:auto;width:auto;right:var(--pad);height:56vh;height:56dvh;grid-template-columns:70px minmax(0,1fr)}
+  #side nav{padding:10px 6px}
   .folded #side{transform:translateY(calc(100% + 24px))}
   #unfold{top:auto;bottom:calc(var(--pad) + env(safe-area-inset-bottom))}
   #fold svg{transform:rotate(-90deg)}

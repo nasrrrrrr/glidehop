@@ -21,9 +21,9 @@
   <form id="search" role="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.500 4.500"/></svg><input id="query" type="search" placeholder="Find a place" aria-label="Find a place" autocomplete="off" spellcheck="false"><kbd>/</kbd></form>
   <div id="hits" hidden></div>
   <nav role="tablist" aria-label="Panel">
-    <button role="tab" data-tab="loot" aria-selected="true">Loot</button>
-    <button role="tab" data-tab="places" aria-selected="false">Places</button>
-    <button role="tab" data-tab="plan" aria-selected="false">Plan a drop</button>
+    <button role="tab" data-tab="plan" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="6" cy="19" r="2.500"/><circle cx="18" cy="5" r="2.500"/><path d="M8.500 19H17a3.500 3.500 0 0 0 0-7H7a3.500 3.500 0 0 1 0-7h8.500"/></svg>Plan</button>
+    <button role="tab" data-tab="loot" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M2 10V9a5 5 0 0 1 5-5h10a5 5 0 0 1 5 5v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 11h8m4 0h8M7 4v16M17 4v16M10 9h4v5h-4z"/></svg>Loot</button>
+    <button role="tab" data-tab="places" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>Places</button>
   </nav>
   <section data-pane="loot">
     <div class="row"><button id="all">Show all</button><button id="none">Hide all</button></div>
@@ -69,6 +69,7 @@
 <script src="lib/leaflet.js"></script>
 <script src="lib/engine.js"></script>
 <script src="lib/drop.js"></script>
+<script src="lib/island.js"></script>
 <script src="map.js"></script>
 </body>
 </html>
