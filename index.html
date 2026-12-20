@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dropline Map</title>
+<meta name="description" content="A fast Fortnite map with chests, floor loot and a drop planner.">
+<meta name="theme-color" content="#0a1224">
+<link rel="icon" href="dropline.svg">
+<link rel="stylesheet" href="lib/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map" aria-label="Island map"></div>
+
+<aside id="side">
+  <header>
+    <a class="brand" href="https://github.com/nasrrrrrr/dropline/releases" target="_blank" rel="noopener"><img src="dropline.svg" alt="" width="34" height="34"><b>Dropline</b></a>
+    <button id="fold" aria-label="Hide panel" title="Hide panel"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button>
+  </header>
+  <div id="islands" role="group" aria-label="Island"></div>
+  <form id="search" role="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.500 4.500"/></svg><input id="query" type="search" placeholder="Find a place" aria-label="Find a place" autocomplete="off" spellcheck="false"><kbd>/</kbd></form>
+  <div id="hits" hidden></div>
+  <nav role="tablist" aria-label="Panel">
+    <button role="tab" data-tab="loot" aria-selected="true">Loot</button>
+    <button role="tab" data-tab="places" aria-selected="false">Places</button>
+    <button role="tab" data-tab="plan" aria-selected="false">Plan a drop</button>
+  </nav>
+  <section data-pane="loot">
+    <div class="row"><button id="all">Show all</button><button id="none">Hide all</button></div>
+    <div id="kinds"></div>
+    <label class="switch"><input type="checkbox" id="names" checked><span></span>Place names</label>
+    <label class="switch"><input type="checkbox" id="hideFound"><span></span>Hide looted spots</label>
+    <label class="switch"><input type="checkbox" id="motion" checked><span></span>Animations</label>
+    <p class="note" id="source"></p>
+  </section>
+  <section data-pane="places" hidden><p class="lead">Most loot first</p><ol id="places"></ol></section>
+  <section data-pane="plan" hidden>
+    <ol id="steps"><li>Click where the bus starts</li><li>Click where the bus ends</li><li>Click where you want to land</li></ol>
+    <div class="row"><button id="example">Show an example</button><button id="clear">Start over</button></div>
+    <div id="ranked" role="group" aria-label="Match type"><button data-ranked="0" aria-pressed="true">Normal</button><button data-ranked="1" aria-pressed="false">Ranked</button></div>
+    <div id="result" hidden aria-live="polite"></div>
+  </section>
+  <footer>Fan-made by nasr. Not affiliated with Epic Games.</footer>
+</aside>
+<button id="unfold" aria-label="Show panel" title="Show panel" hidden><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+
+<div id="tools">
+  <button id="zin" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button id="zout" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+  <button id="home" aria-label="Whole island" title="Whole island"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+  <button id="share" aria-label="Copy link to this view" title="Copy link"><svg viewBox="0 0 24 24"><path d="m9.500 14.500 5-5M11 6.800l1.600-1.600a4.200 4.200 0 0 1 6 6L17 12.800M13 17.200l-1.600 1.600a4.200 4.200 0 0 1-6-6L7 11.200"/></svg></button>
+</div>
+<div id="hud" hidden><i></i><b></b><span></span></div>
+<div id="toast" role="status"></div>
+
+<script>var DROPLINE_MAPS=[];</script>
+<script src="data/br.js"></script>
+<script src="data/doomsday.js"></script>
+<script src="lib/leaflet.js"></script>
+<script src="lib/engine.js"></script>
+<script src="map.js"></script>
+</body>
+</html>
