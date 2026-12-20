@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Dropline Map</title>
-<meta name="description" content="A fast Fortnite map with chests, floor loot and a drop planner.">
-<meta name="theme-color" content="#0a1224">
+<meta name="description" content="Fortnite map with chest chances, ground heights and the fastest way to land anywhere.">
+<meta name="theme-color" content="#141416">
 <link rel="icon" href="dropline.svg">
 <link rel="stylesheet" href="lib/leaflet.css">
 <link rel="stylesheet" href="style.css">
@@ -18,7 +18,6 @@
     <a class="brand" href="https://github.com/nasrrrrrr/dropline/releases" target="_blank" rel="noopener"><img src="dropline.svg" alt="" width="34" height="34"><b>Dropline</b></a>
     <button id="fold" aria-label="Hide panel" title="Hide panel"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button>
   </header>
-  <div id="islands" role="group" aria-label="Island"></div>
   <form id="search" role="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.500 4.500"/></svg><input id="query" type="search" placeholder="Find a place" aria-label="Find a place" autocomplete="off" spellcheck="false"><kbd>/</kbd></form>
   <div id="hits" hidden></div>
   <nav role="tablist" aria-label="Panel">
@@ -34,11 +33,22 @@
     <label class="switch"><input type="checkbox" id="motion" checked><span></span>Animations</label>
     <p class="note" id="source"></p>
   </section>
-  <section data-pane="places" hidden><p class="lead">Most loot first</p><ol id="places"></ol></section>
+  <section data-pane="places" hidden>
+    <div id="placeList"><p class="lead">Most chests per game first</p><ol id="places"></ol></div>
+    <div id="place" hidden></div>
+    <div id="circle" hidden>
+      <button class="back" id="circleBack">Back</button>
+      <h2 id="circleName"></h2>
+      <p class="lead">Drag the bus around the spot to try every direction.</p>
+      <label class="slide"><span>Direction<b id="angleText"></b></span><input id="angle" type="range" min="0" max="359" step="1"></label>
+      <label class="slide"><span>Leave the bus<b id="distanceText"></b></span><input id="distance" type="range" min="60" max="600" step="10"></label>
+      <div class="row"><button id="bestWay" class="main">Show the fastest way</button></div>
+      <div id="circleResult" aria-live="polite"></div>
+    </div>
+  </section>
   <section data-pane="plan" hidden>
     <ol id="steps"><li>Click where the bus starts</li><li>Click where the bus ends</li><li>Click where you want to land</li></ol>
     <div class="row"><button id="example">Show an example</button><button id="clear">Start over</button></div>
-    <div id="ranked" role="group" aria-label="Match type"><button data-ranked="0" aria-pressed="true">Normal</button><button data-ranked="1" aria-pressed="false">Ranked</button></div>
     <div id="result" hidden aria-live="polite"></div>
   </section>
   <footer>Fan-made by nasr. Not affiliated with Epic Games.</footer>
@@ -54,11 +64,11 @@
 <div id="hud" hidden><i></i><b></b><span></span></div>
 <div id="toast" role="status"></div>
 
-<script>var DROPLINE_MAPS=[];</script>
 <script src="data/br.js"></script>
-<script src="data/doomsday.js"></script>
+<script src="data/terrain.js"></script>
 <script src="lib/leaflet.js"></script>
 <script src="lib/engine.js"></script>
+<script src="lib/drop.js"></script>
 <script src="map.js"></script>
 </body>
 </html>
