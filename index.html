@@ -3,35 +3,64 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Dropline Map</title>
+<title>Glidehop Map</title>
 <meta name="description" content="Fortnite map with chest chances, ground heights and the fastest way to land anywhere.">
 <meta name="theme-color" content="#141416">
-<link rel="icon" href="dropline.svg">
+<script>try{if(JSON.parse(localStorage.getItem("glidehop-map-theme"))==="light")document.documentElement.classList.add("light")}catch(e){}</script>
+<link rel="icon" href="glidehop.svg">
 <link rel="stylesheet" href="lib/leaflet.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="map" aria-label="Island map"></div>
 
-<aside id="side">
-  <header>
-    <a class="brand" href="https://github.com/nasrrrrrr/dropline/releases" target="_blank" rel="noopener"><img src="dropline.svg" alt="" width="34" height="34"><b>Dropline</b></a>
-    <button id="fold" aria-label="Hide panel" title="Hide panel"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button>
-  </header>
+<div id="top">
   <form id="search" role="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.500 4.500"/></svg><input id="query" type="search" placeholder="Find a place" aria-label="Find a place" autocomplete="off" spellcheck="false"><kbd>/</kbd></form>
   <div id="hits" hidden></div>
+  <div class="bar" role="toolbar" aria-label="Plan">
+    <button id="newPlan" title="Plan a drop">New plan</button>
+    <button id="keep" title="Keep this plan on the map and plan another one" disabled>Keep plan</button>
+    <button id="lines" title="Find the best drop for each of the 12 bus lines" disabled>12 bus lines</button>
+    <button id="exportPng" title="Save the map with your plans as a picture">Picture</button>
+    <button id="exportJson" title="Save your plans as a JSON file">JSON</button>
+    <button id="theme" aria-label="Switch to light look" title="Light or dark"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></button>
+  </div>
+</div>
+
+<aside id="side">
+  <header>
+    <a class="brand" href="https://github.com/nasrrrrrr/glidehop/releases" target="_blank" rel="noopener"><img src="glidehop.svg" alt="" width="34" height="34"><b>Glidehop</b></a>
+    <button id="fold" aria-label="Hide panel" title="Hide panel"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button>
+  </header>
   <nav role="tablist" aria-label="Panel">
     <button role="tab" data-tab="plan" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="6" cy="19" r="2.500"/><circle cx="18" cy="5" r="2.500"/><path d="M8.500 19H17a3.500 3.500 0 0 0 0-7H7a3.500 3.500 0 0 1 0-7h8.500"/></svg>Plan</button>
     <button role="tab" data-tab="loot" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M2 10V9a5 5 0 0 1 5-5h10a5 5 0 0 1 5 5v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 11h8m4 0h8M7 4v16M17 4v16M10 9h4v5h-4z"/></svg>Loot</button>
+    <button role="tab" data-tab="layers" aria-selected="false"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5"/></svg>Layers</button>
     <button role="tab" data-tab="places" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>Places</button>
   </nav>
   <section data-pane="loot">
     <div class="row"><button id="all">Show all</button><button id="none">Hide all</button></div>
     <div id="kinds"></div>
+    <label class="slide"><span>Only spots there at least<b id="minText"></b></span><input id="minChance" type="range" min="0" max="100" step="5" value="0"></label>
     <label class="switch"><input type="checkbox" id="names" checked><span></span>Place names</label>
     <label class="switch"><input type="checkbox" id="hideFound"><span></span>Hide looted spots</label>
     <label class="switch"><input type="checkbox" id="motion" checked><span></span>Animations</label>
     <p class="note" id="source"></p>
+  </section>
+  <section data-pane="layers" hidden>
+    <h3>Heatmap</h3>
+    <div class="choice" id="heatKind" role="radiogroup" aria-label="Heatmap">
+      <button role="radio" data-heat="" aria-checked="true">Off</button>
+      <button role="radio" data-heat="chest" aria-checked="false">Chests</button>
+      <button role="radio" data-heat="loot" aria-checked="false">All loot</button>
+      <button role="radio" data-heat="landing" aria-checked="false">Landings</button>
+      <button role="radio" data-heat="storm" aria-checked="false">Storm risk</button>
+    </div>
+    <div id="heatLegend" class="scale" hidden></div>
+    <h3>Heights</h3>
+    <label class="switch"><input type="checkbox" id="relief"><span></span>Show hills and contour lines</label>
+    <div id="reliefLegend" class="scale" hidden></div>
+    <p class="note">Every layer comes from parsed replays. Chests count by how often they really show up, not by how many spots there are.</p>
   </section>
   <section data-pane="places" hidden>
     <div id="placeList"><p class="lead">Most chests per game first</p><ol id="places"></ol></div>
@@ -49,7 +78,10 @@
   <section data-pane="plan" hidden>
     <ol id="steps"><li>Click where the bus starts</li><li>Click where the bus ends</li><li>Click where you want to land</li></ol>
     <div class="row"><button id="example">Show an example</button><button id="clear">Start over</button></div>
+    <label class="slide"><span>Height steps<b id="precisionText"></b></span><select id="precision" aria-label="Height steps"><option value="3">3 m (faster)</option><option value="1">1 m</option></select></label>
     <div id="result" hidden aria-live="polite"></div>
+    <div id="lineList" hidden></div>
+    <div id="kept" hidden><h3>Plans on the map</h3><ol id="keptList"></ol></div>
   </section>
   <footer>Fan-made by nasr. Not affiliated with Epic Games.</footer>
 </aside>
@@ -70,6 +102,7 @@
 <script src="lib/engine.js"></script>
 <script src="lib/drop.js"></script>
 <script src="lib/island.js"></script>
+<script src="lib/layers.js"></script>
 <script src="map.js"></script>
 </body>
 </html>

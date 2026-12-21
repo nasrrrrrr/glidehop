@@ -1,4 +1,4 @@
-/* Dropline look: dark grey, white and one blue. Blue means "do this next" or "this is on". */
+/* Glidehop look: dark grey, white and one blue. Blue means "do this next" or "this is on". */
 @font-face{font-family:Onest;src:url(fonts/onest.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{--ink:#141416;--card:#1b1b1e;--raise:#26262a;--line:#ffffff1f;--text:#f4f4f5;--dim:#b8b8c0;--sun:#2f6bff;--on-sun:#fff;--soft:#7ba2ff;--gold:#7ba2ff;--mint:#7ba2ff;--pink:#2f6bff;--pad:16px;--side:424px;--display:Onest,"Segoe UI",sans-serif}
 *{box-sizing:border-box}
@@ -169,3 +169,75 @@ body:not(.folded) #hud{left:calc(50% + (var(--side) + var(--pad))/2)}
       #side header{padding:9px 10px 8px 16px}
 }
 .calm *{transition-duration:.01ms!important}
+
+/* ---------- 2.0: top bar, layers, plans side by side, light look ---------- */
+#top{position:absolute;z-index:1001;top:var(--pad);left:calc(var(--pad) * 2 + var(--side));right:calc(var(--pad) + 62px);display:flex;gap:10px;align-items:flex-start;pointer-events:none;transition:left .38s cubic-bezier(.2,.8,.2,1)}
+.folded #top{left:calc(var(--pad) + 56px)}
+#top>*{pointer-events:auto}
+#top #search{margin:0;width:min(340px,40%);flex:none;background:var(--card);box-shadow:0 10px 30px #0006;grid-row:auto}
+#top #hits{position:absolute;top:52px;left:0;width:min(340px,40%);margin:0;box-shadow:0 18px 40px #0008;grid-row:auto;z-index:2}
+#top .bar{display:flex;gap:6px;flex-wrap:wrap;padding:5px;border-radius:14px;background:var(--card);border:1px solid var(--line);box-shadow:0 10px 30px #0006}
+#top .bar button{height:36px;padding:0 13px;border-radius:10px;font-size:14px;font-weight:650;color:var(--text);transition:background .15s}
+#top .bar button:hover:not(:disabled){background:var(--raise)}
+#top .bar button:disabled{opacity:.45;cursor:default}
+#top #newPlan{background:var(--sun);color:var(--on-sun)}
+#top #theme{width:36px;padding:0;display:grid;place-items:center}#top #theme svg{width:19px}
+#side{grid-template:auto minmax(0,1fr) auto / 82px minmax(0,1fr)}
+#side header{grid-row:1}#side section{grid-row:2}footer{grid-row:3}
+#side h3{margin:16px 4px 8px;font-size:13.5px;font-weight:700;color:var(--dim)}
+#side h3:first-child{margin-top:2px}
+.choice{display:flex;flex-wrap:wrap;gap:6px}
+.choice button{padding:8px 12px;border-radius:11px;background:var(--raise);font-weight:650;font-size:14px}
+.choice [aria-checked=true]{background:var(--sun);color:var(--on-sun)}
+.scale{margin:12px 4px 4px}
+.scale i{display:block;height:12px;border-radius:6px}
+.scale .nums{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums;font-weight:650;margin-top:5px}
+.scale small{display:block;color:var(--dim);margin-top:3px;line-height:1.4}
+.leaflet-image-layer.heat,.leaflet-image-layer.relief{image-rendering:auto;pointer-events:none}
+.leaflet-image-layer.relief{opacity:1}
+select{font:inherit;color:var(--text);background:var(--raise);border:1px solid var(--line);border-radius:10px;padding:6px 8px;width:100%;margin-top:6px}
+dl.calc{display:grid;gap:8px;margin:12px 0}
+dl.calc div{padding:10px 12px;border-radius:12px;background:var(--raise)}
+dl.calc dt{font-size:13px;color:var(--dim)}dl.calc dd{margin:1px 0 0;font-weight:750;font-size:17px;font-variant-numeric:tabular-nums}
+dl.calc small{color:var(--dim);font-size:13px}
+p.warn{margin:12px 0;padding:10px 12px;border-radius:12px;background:#ffb02014;border:1px solid #ffb02055;color:var(--text);font-size:14px;line-height:1.45}
+#kept ol,#lineList ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+#kept li{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;background:var(--raise)}
+#kept li i{width:14px;height:14px;border-radius:50%;flex:none;box-shadow:0 0 0 2px #fff3}
+#kept li div{flex:1;display:grid}#kept li small{color:var(--dim)}
+#kept li button{color:var(--dim);font-size:13px;padding:4px 8px;border-radius:8px}#kept li button:hover{background:var(--card);color:var(--text)}
+#lineList button{width:100%;display:grid;text-align:left;padding:9px 11px;border-radius:12px;background:var(--raise)}
+#lineList button:hover:not(:disabled){outline:1px solid var(--sun)}
+#lineList button:disabled{opacity:.5;cursor:default}
+#lineList li:first-child button{box-shadow:inset 3px 0 #ff8a00}
+#lineList span,#lineList small{color:var(--dim);font-size:13px}
+.marks{display:flex;flex-wrap:wrap;gap:6px 12px;margin:0 2px 10px;font-size:13px;color:var(--dim)}
+.marks span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:6px;vertical-align:-1px}
+figure.minimap{margin:12px 0;display:grid;gap:6px;justify-items:start}
+figure.minimap canvas{border-radius:12px;width:168px;height:168px}
+figure.minimap figcaption{color:var(--dim);font-size:13px}
+#precision{max-width:180px}
+@media(max-width:720px){
+  #top,.folded #top{left:var(--pad);right:var(--pad);flex-direction:column}
+  #top #search,#top #hits{width:100%}
+  #top .bar{overflow-x:auto;flex-wrap:nowrap;max-width:100%}
+}
+@media(min-width:721px) and (max-width:1480px){
+  #top #search,#top #hits{width:clamp(170px,22vw,300px)}
+  #top .bar{flex-wrap:nowrap;gap:2px}
+  #top .bar button{padding:0 10px;font-size:13.5px}
+}
+@media(min-width:721px) and (max-width:1100px){
+  #top{flex-direction:column}#top #search,#top #hits{width:min(360px,100%)}
+}
+/* Light look: same layout and blue, light surfaces. The map keeps its own colours. */
+:root.light{--ink:#eef0f4;--card:#ffffff;--raise:#eef0f5;--line:#0f172a1f;--text:#15161a;--dim:#565b66;--soft:#2f6bff}
+:root.light #search{background:var(--card)}
+:root.light #side nav button:hover,:root.light .row button:hover,:root.light #hits button:hover,:root.light #places button:hover{background:#0f172a0d;color:var(--text)}
+:root.light .row button{background:#0f172a0d}
+:root.light #side{box-shadow:0 24px 70px #0f172a26}
+:root.light #top .bar,:root.light #top #search{box-shadow:0 10px 30px #0f172a1f}
+:root.light .leaflet-popup-content-wrapper,:root.light .leaflet-popup-tip{background:var(--card);color:var(--text)}
+:root.light #tools button{background:var(--card);color:var(--text)}
+:root.light p.warn{background:#ffb02022;border-color:#c98400;color:#3a2a00}
+:root.light #side nav{background:#f4f5f8}:root.light #unfold{color:var(--text)}:root.light #side nav button:hover{color:var(--text)}

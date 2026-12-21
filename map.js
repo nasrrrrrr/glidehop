@@ -1,13 +1,13 @@
 'use strict';
-// Dropline Map: one island, drawn with Leaflet in plain square coordinates (L.CRS.Simple).
+// Glidehop Map: one island, drawn with Leaflet in plain square coordinates (L.CRS.Simple).
 // 2048 map pixels = 256 Leaflet units. Distances for the flight model are metres.
 // Flight model and its sources: lib/drop.js. Loot, spawn rates and heights: tools/site/build-data.cjs.
-const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], E = window.Engine, D = window.Drop, data = DROPLINE_MAP;
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], E = window.Engine, D = window.Drop, data = GLIDEHOP_MAP;
 const store = {
-  get(k, d) { try { return JSON.parse(localStorage.getItem('dropline-map-' + k)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('dropline-map-' + k, JSON.stringify(v)); } catch { /* private window */ } },
+  get(k, d) { try { return JSON.parse(localStorage.getItem('glidehop-map-' + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('glidehop-map-' + k, JSON.stringify(v)); } catch { /* private window */ } },
 };
-// Animations follow the switch in the panel (on by default), like in the Dropline app.
+// Animations follow the switch in the panel (on by default), like in the Glidehop app.
 let CALM = store.get('motion', true) === false;
 document.body.classList.toggle('calm', CALM);
 const ll = (x, y) => L.latLng(-y / 8, x / 8), px = p => ({ x: p.lng * 8, y: -p.lat * 8 }), mpp = data.metersPerPixel;
@@ -21,7 +21,7 @@ function toast(text) {
 }
 
 // ---------------------------------------------------------------- the island: heights, places, loot art
-const I = window.Island, isle = I.create(data, DROPLINE_TERRAIN, D), relief = isle, ground = isle.ground, kinds = I.KINDS, sprite = {};
+const I = window.Island, isle = I.create(data, GLIDEHOP_TERRAIN, D), relief = isle, ground = isle.ground, kinds = I.KINDS, sprite = {};
 for (const k in kinds) { sprite[k] = new Image(); sprite[k].src = I.picture(k); }
 
 // ---------------------------------------------------------------- map
@@ -116,7 +116,8 @@ function drawPins() {
 function buildPins() {
   for (const k in layers) map.removeLayer(layers[k]);
   layers = {};
-  const hide = $('#hideFound').checked;
+  const hide = $('#hideFound').checked, least = +$('#minChance').value;
+  $('#minText').textContent = least ? least + '% of games' : 'any';
   for (const k in kinds) {
     const list = data.loot[k] || [];
     if (!list.length) continue;
@@ -125,6 +126,7 @@ function buildPins() {
     for (const [x, y, z, spawnProbability, measurementMatchCount, seen] of list) {
       const id = k + Math.round(x) + '_' + Math.round(y) + '_' + z;
       if (hide && found.has(id)) continue;
+      if (least && spawnProbability != null && spawnProbability < least) continue;
       const m = new Pin(ll(x, y), { renderer, radius: 11, kind: k, id, chance: spawnProbability });
       m.info = { x, y, z, spawnProbability, measurementMatchCount, seen, id, k };
       m.on('click', e => { L.DomEvent.stop(e); if (planning()) addPoint({ x, y }); else open(m.info); });
@@ -177,7 +179,7 @@ function showPlace(p, move = true) {
   const acts = el('div', null, 'row'), land = el('button', 'Plan a drop here'), view = el('button', '360° view');
   view.className = 'main'; view.onclick = () => circle({ x: p[1], y: p[2] }, p[0]); land.onclick = () => landAt({ x: p[1], y: p[2] });
   acts.append(view, land);
-  box.replaceChildren(back, el('h2', p[0]), facts, acts, el('p', isle.words(f), 'note'));
+  box.replaceChildren(back, el('h2', p[0]), facts, miniHeat(p), acts, el('p', isle.words(f), 'note'));
   if (innerWidth > 720 || !document.body.classList.contains('folded')) $('[data-pane=places]').scrollTop = 0;
   if (move) fly(p[1], p[2], p[3] ? 3.9 : 4.6);
 }
@@ -322,7 +324,7 @@ function clearFlight() {
   hideNames(null);
   $('#hud').hidden = true; $('#result').hidden = true; drop = show = null;
 }
-function clearPlan() { plan = []; wish = null; for (const p of pins) map.removeLayer(p); pins = []; clearFlight(); step(); }
+function clearPlan() { clearLines(); plan = []; wish = null; $('#keep').disabled = $('#lines').disabled = true; for (const p of pins) map.removeLayer(p); pins = []; clearFlight(); step(); }
 function step() {
   const n = plan.length;
   $$('#steps li').forEach((l, i) => { l.className = i < n ? 'done' : i === n ? 'now' : ''; });
@@ -357,10 +359,11 @@ function route(animate) {
   line(A, B, { color: DARK, weight: 9, opacity: .6 }); line(A, B, { color: '#f2f7ff', weight: 4 });
   if (!t) return;
   hideNames(t); // the landing pin replaces the name it covers; the panel still shows it
-  drop = D.plan(M(a), M(b), M(t), ground);
+  $('#lines').disabled = false;
+  drop = D.plan(M(a), M(b), M(t), ground, rules());
   const R = $('#result'), head = el('h2', nearest(t.x, t.y)[0]);
   R.hidden = false; R.replaceChildren(head);
-  if (!drop.reachable) { R.append(el('p', 'Too far from this bus. Pick a spot closer to the line.')); return; }
+  if (!drop.reachable) { const b = el('button', 'Try all 12 bus lines'), row = el('div', null, 'row'); b.className = 'main'; b.onclick = () => allLines(t); row.append(b); R.append(el('p', 'Too far from this bus. Pick a spot closer to the line, or see which bus lines reach it.'), row); return; }
   drawTrace(drop.trace, drop.jump, M(t), line);
   tag(U(drop.jump), 'Jump', '#ffffff');
   if (map.latLngToLayerPoint(U(drop.jump)).distanceTo(map.latLngToLayerPoint(U(drop.ev.open))) > 60) tag(U(drop.ev.open), 'Glider opens', state.open[1]);
@@ -370,11 +373,10 @@ function route(animate) {
   ol.prepend(cue('#ffffff', 'Jump', secs(drop.busTime) + ' after the bus starts, ' + secs(Math.max(0, drop.busTime - D.RULES.doors)) + ' after the doors open'),
     cue(state.dive[1], 'Dive at ' + Math.round(drop.dive) + '°', drop.forward < 1 ? 'Straight down for ' + secs(drop.ev.open.t) : 'Lean forward for ' + secs(drop.ev.open.t)));
   ol.append(cue(state.catch[1], 'Land', secs(drop.total) + ' after the bus starts'));
-  const acc = data.accuracy, e = relief.error(M(t).x, M(t).y), view = el('button', 'See every direction');
+  const e = relief.error(M(t).x, M(t).y), view = el('button', 'See every direction');
   const row = el('div', null, 'row'); view.onclick = () => circle({ x: t.x, y: t.y }, nearest(t.x, t.y)[0]); row.append(view);
-  R.append(times, sideView(drop.trace), legend(), ol, row,
-    el('p', `Checked against ${acc.drops} real drops on this island: ${acc.atLeastOurBest === acc.drops ? 'none landed sooner than this plan allows' : acc.atLeastOurBest + ' of them took longer than the plan'}.` +
-      (acc.glider ? ` From the glider opening to the ground, real players ${acc.glider.bias < 0 ? 'took' : 'were'} about ${Math.abs(acc.glider.bias).toFixed(1)} s ${acc.glider.bias < 0 ? 'longer' : 'quicker'} than the model (middle value of ${acc.glider.n} drops).` : '') + ` The ground height here is good to about ${Math.max(1, Math.round(e))} m.`, 'note'));
+  R.append(times, calculator(drop), sideView(drop.trace), legend(), ol, squadNote(drop, M(t)), row, precisionNote(e));
+  $('#keep').disabled = false;
   if (animate) play();
 }
 const busSvg = '<svg width="46" height="62" viewBox="-23 -44 46 62"><g stroke="#101114" stroke-width="1.700"><ellipse cy="-27" rx="17" ry="15.500" fill="#ffffff"/><ellipse cy="-27" rx="6.500" ry="15.500" fill="#a9c4ff"/><path d="m-11-15 2 12M11-15 9-3"/><rect x="-15" y="-3" width="30" height="15" rx="4.500" fill="#2f6bff"/></g><path d="M-11 1h6v5h-6zM-3 1h6v5h-6zM5 1h6v5H5z" fill="#eaf4ff" stroke="none"/></svg>';
@@ -432,6 +434,192 @@ map.on('click', e => {
   if (plan.length === 3) frameFlight();
 });
 
+// ---------------------------------------------------------------- calculator details and honest precision
+const Ly = window.Layers, acc = data.accuracy, P = acc.precision;
+const rules = () => +$('#precision').value === 1 ? { ...D.RULES, dt: .015 } : D.RULES;
+const step1 = () => +$('#precision').value || 3, hm = v => (Math.round(v / step1()) * step1()) + ' m';
+function calculator(r) {
+  const o = r.ev.open, at = U(o), q = px(at), dl = el('dl', null, 'calc');
+  const row = (name, value, note) => { const d = el('div'); d.append(el('dt', name), el('dd', value)); if (note) d.append(el('small', note)); dl.append(d); };
+  row('Glider opens', hm(o.above) + ' above ground', `at ${Math.round(q.x)}, ${Math.round(q.y)} on the map, ${hm(o.z)} above sea`);
+  row('Dive angle', Math.round(r.dive) + '°', r.forward < 1 ? 'straight down' : 'leaning forward at ' + r.forward.toFixed(1) + ' m/s');
+  row('You can move after', secs(r.total), secs(r.time) + ' in the air, including ' + D.RULES.land.toFixed(2) + ' s landing');
+  return dl;
+}
+function precisionNote(heightError) {
+  const p = el('p', null, P && !P.met ? 'warn' : 'note');
+  p.textContent = P ? `Checked against ${P.drops} real drops: times are off by ${P.medianError.toFixed(2)} s in the middle case` +
+    (P.met ? '.' : `, so read them as ±${P.medianError.toFixed(1)} s. The goal is ${P.goal} s; more recorded games will get it there.`) +
+    ` Ground height here is good to about ${Math.max(1, Math.round(heightError))} m.` : 'No real drops to check against yet.';
+  return p;
+}
+function squadNote(r, to) {
+  const s = Ly.squad(D, ground, r, to, { size: 4, gap: .3 }), p = el('p', null, 'note');
+  if (!s) return p;
+  p.textContent = `Squad of 4, jumping 0.3 s apart: flying the same way they land ${s.sameFlightMetres} m apart. Aiming for the same spot, they land within ${secs(s.aimSpread)} of each other.`;
+  return p;
+}
+
+// ---------------------------------------------------------------- layers: heatmaps and heights
+let heatLayer = null, reliefLayer = null;
+const heatCache = {}, imageOf = (rgba, n) => { const c = document.createElement('canvas'); c.width = c.height = n; c.getContext('2d').putImageData(new ImageData(rgba, n, n), 0, 0); return c.toDataURL(); };
+function scale(box, lo, hi, unit, note, stops) {
+  box.hidden = false; box.replaceChildren();
+  const bar = el('i'); bar.style.background = 'linear-gradient(90deg,' + stops.join(',') + ')';
+  const nums = el('div', null, 'nums'); nums.append(el('span', lo), el('span', hi));
+  box.append(bar, nums, el('small', unit + (note ? '. ' + note : '')));
+}
+function setHeat(type) {
+  if (heatLayer) { map.removeLayer(heatLayer); heatLayer = null; }
+  $$('#heatKind [role=radio]').forEach(b => b.setAttribute('aria-checked', b.dataset.heat === (type || '')));
+  store.set('heat', type || '');
+  if (!type) { $('#heatLegend').hidden = true; return; }
+  const h = heatCache[type] ||= Ly.heat(data, type);
+  heatLayer = L.imageOverlay(imageOf(Ly.paint(h), h.n), bounds, { interactive: false, className: 'heat' }).addTo(map);
+  const fmt = v => type === 'storm' ? Math.round(v) + '%' : v < 10 ? v.toFixed(1) : String(Math.round(v));
+  scale($('#heatLegend'), fmt(h.min), fmt(h.max), h.name + ': ' + h.unit, 'From ' + h.from + '.', Ly.VIRIDIS.map(c => `rgb(${c})`));
+}
+function setRelief(on) {
+  if (reliefLayer) { map.removeLayer(reliefLayer); reliefLayer = null; }
+  $('#relief').checked = on; store.set('relief', on);
+  if (!on) { $('#reliefLegend').hidden = true; return; }
+  const r = heatCache.relief ||= Ly.relief(ground, { size: data.size, mpp, known: (x, y) => relief.error(x, y) <= 6 });
+  reliefLayer = L.imageOverlay(imageOf(r.px, r.n), bounds, { interactive: false, className: 'relief' }).addTo(map).bringToBack();
+  tiles.bringToBack();
+  scale($('#reliefLegend'), r.min + ' m', r.max + ' m', 'Height above sea, a white line every ' + r.step + ' m', 'Only ground measured to about 6 m is shaded: where players walked and opened their glider in parsed replays.', ['#46526a', '#9aa3b4', '#f2ece0']);
+}
+$$('#heatKind [role=radio]').forEach(b => { b.onclick = () => setHeat(b.dataset.heat); });
+$('#relief').onchange = e => setRelief(e.target.checked);
+
+// A small chest heatmap of one place, for its panel.
+function miniHeat(p) {
+  const h = heatCache.chest ||= Ly.heat(data, 'chest'), size = 168, span = 360 / mpp, c = document.createElement('canvas');
+  c.width = c.height = size; c.className = 'mini'; c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Chest heatmap of ' + p[0]);
+  const g = c.getContext('2d'), img = g.createImageData(size, size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const mx = p[1] - span / 2 + span * x / size, my = p[2] - span / 2 + span * y / size, ci = Math.floor(mx / h.cell), ri = Math.floor(my / h.cell);
+    const v = ci >= 0 && ri >= 0 && ci < h.n && ri < h.n ? h.grid[ri * h.n + ci] / h.max : 0, [r, gg, b] = Ly.viridis(v);
+    img.data.set([r, gg, b, 255], (y * size + x) * 4);
+  }
+  g.putImageData(img, 0, 0);
+  for (const ch of allChests) { const x = (ch[0] - p[1] + span / 2) / span * size, y = (ch[1] - p[2] + span / 2) / span * size; if (x < 0 || y < 0 || x > size || y > size) continue; g.beginPath(); g.arc(x, y, 2.6, 0, 7); g.fillStyle = '#fff'; g.fill(); }
+  g.strokeStyle = '#ffffffaa'; g.setLineDash([3, 4]); g.beginPath(); g.arc(size / 2, size / 2, 150 / mpp / span * size, 0, 7); g.stroke();
+  const f = el('figure', null, 'minimap'); f.append(c, el('figcaption', 'Chests around ' + p[0] + '. The ring is 150 m; brighter means more chests per game.'));
+  return f;
+}
+
+// ---------------------------------------------------------------- plans side by side
+const kept = [];
+function drawKept(k) {
+  for (const l of k.layers || []) map.removeLayer(l);
+  k.layers = [];
+  const put = l => { k.layers.push(l.addTo(map)); return l; }, c = k.color, A = ll(k.a.x, k.a.y), B = ll(k.b.x, k.b.y), T = ll(k.to.x, k.to.y);
+  put(L.polyline([A, B], { renderer: vector, interactive: false, color: c, weight: 2.5, opacity: .7, dashArray: '6 8' }));
+  put(L.circleMarker(A, { renderer: vector, interactive: false, radius: 6, color: '#fff', weight: 2, fillColor: Ly.MARKS.busStart, fillOpacity: 1 }));
+  if (k.plan.reachable) {
+    const J = U(k.plan.jump), O = U(k.plan.ev.open);
+    put(L.polyline([J, O, T], { renderer: vector, interactive: false, color: DARK, weight: 8, opacity: .55, lineCap: 'round' }));
+    put(L.polyline([J, O, T], { renderer: vector, interactive: false, color: c, weight: 4.5, lineCap: 'round' }));
+    put(L.circleMarker(J, { renderer: vector, interactive: false, radius: 6.5, color: '#101114', weight: 2, fillColor: Ly.MARKS.drop, fillOpacity: 1 }));
+    const s = el('span', (k.name || 'Plan') + ' · ' + secs(k.plan.total)); s.style.setProperty('--c', c);
+    put(L.marker(T, { pane: 'labels', interactive: false, keyboard: false, icon: L.divIcon({ className: 'tag', html: s }) }));
+  }
+  put(L.circleMarker(T, { renderer: vector, interactive: false, radius: 8, color: c, weight: 3, fillColor: Ly.MARKS.landing, fillOpacity: 1 }));
+}
+function listKept() {
+  $('#kept').hidden = !kept.length;
+  const best = Math.min(...kept.filter(k => k.plan.reachable).map(k => k.plan.total));
+  $('#keptList').replaceChildren(...kept.map((k, i) => {
+    const li = el('li'), dot = el('i'), txt = el('div'), del = el('button', 'Remove');
+    dot.style.background = k.color; li.append(dot, txt, del);
+    txt.append(el('b', k.name), el('small', k.plan.reachable ? `Move after ${secs(k.plan.total)} · ${secs(k.plan.time)} in the air` + (k.plan.total - best > .05 ? ` · ${secs(k.plan.total - best)} slower` : ' · fastest') : 'Too far from its bus'));
+    del.onclick = () => { for (const l of k.layers) map.removeLayer(l); kept.splice(i, 1); listKept(); remember(); };
+    return li;
+  }));
+}
+function keep(p) {
+  if (kept.length >= Ly.PLAN_COLORS.length) return toast('Six plans at most. Remove one first');
+  const used = new Set(kept.map(k => k.color)), color = Ly.PLAN_COLORS.find(c => !used.has(c));
+  const k = { ...p, color, name: p.name || nearest(p.to.x, p.to.y)[0], plan: D.plan(M(p.a), M(p.b), M(p.to), ground, rules()) };
+  kept.push(k); drawKept(k); listKept(); remember();
+  return k;
+}
+$('#keep').onclick = () => {
+  if (plan.length < 3) return toast('Finish a plan first');
+  keep({ a: plan[0], b: plan[1], to: plan[2] });
+  // Same bus, new landing spot: the next click picks it.
+  plan.length = 2; clearFlight(); drawPlan(); step(); $('#keep').disabled = $('#lines').disabled = true;
+  toast('Kept. Click another landing spot to compare');
+};
+$('#newPlan').onclick = () => { clearCircle(); clearPlan(); tab('plan'); fold(false); };
+$('#precision').value = String(store.get('precision', 3));
+$('#precision').onchange = e => { store.set('precision', +e.target.value); if (plan.length > 2) route(false); for (const k of kept) { k.plan = D.plan(M(k.a), M(k.b), M(k.to), ground, rules()); drawKept(k); } listKept(); };
+
+// ---------------------------------------------------------------- 12 bus lines
+let lineLayers = [];
+function clearLines() { for (const l of lineLayers) map.removeLayer(l); lineLayers = []; $('#lineList').hidden = true; }
+function allLines(spot) {
+  clearLines();
+  const rows = Ly.bestPerLine(D, ground, spot, Ly.busLines(data.size), M, rules()), best = rows[0];
+  const put = l => { lineLayers.push(l.addTo(map)); return l; };
+  rows.forEach((r, i) => {
+    const l = r.line, e = E.extendToBounds(l.a, l.b, data.size), top = i === 0, ok = r.plan.reachable;
+    put(L.polyline([ll(e.a.x, e.a.y), ll(e.b.x, e.b.y)], { renderer: vector, interactive: false, color: top ? Ly.MARKS.best : '#ffffff', weight: top ? 3.5 : 1.5, opacity: top ? .95 : .35, dashArray: top ? null : '4 8' }));
+    if (top) put(L.circleMarker(ll(e.a.x, e.a.y), { renderer: vector, interactive: false, radius: 8, color: '#fff', weight: 2.5, fillColor: Ly.MARKS.busStart, fillOpacity: 1 }));
+    if (ok) put(L.circleMarker(U(r.plan.jump), { renderer: vector, interactive: false, radius: top ? 8 : 5, color: '#101114', weight: 2, fillColor: top ? Ly.MARKS.best : Ly.MARKS.drop, fillOpacity: 1 }));
+  });
+  put(L.circleMarker(ll(spot.x, spot.y), { renderer: vector, interactive: false, radius: 9, color: '#fff', weight: 3, fillColor: Ly.MARKS.landing, fillOpacity: 1 }));
+  const box = $('#lineList'), ol = el('ol', null, 'lines'), marks = el('div', null, 'marks');
+  for (const [k, w] of [['landing', 'Landing'], ['drop', 'Jump spots'], ['best', 'Best'], ['busStart', 'Best bus start']]) { const s = el('span', w); s.style.setProperty('--c', Ly.MARKS[k]); marks.append(s); }
+  for (const r of rows) {
+    const li = el('li'), b = el('button'), l = r.line;
+    b.append(el('b', `Quadrant ${l.quadrant}, part ${l.part}`), el('span', `bus flies ${l.heading}° (${I.compass(l.heading)})`), el('small', r.plan.reachable ? `move after ${secs(r.total)} · ${secs(r.air)} in the air` + (r === best ? ' · best' : ` · ${secs(r.total - best.total)} slower`) : 'too far from this line'));
+    b.disabled = !r.plan.reachable;
+    b.onclick = () => { clearLines(); clearPlan(); plan = [{ ...l.a }, { ...l.b }]; fullRoute(); plan.push({ x: spot.x, y: spot.y }); drawPlan(); step(); frameFlight(); };
+    li.append(b); ol.append(li);
+  }
+  box.hidden = false; box.replaceChildren(el('h3', 'Best drop for each bus line'), marks, ol);
+  frame([ll(0, 0), ll(data.size, data.size)], 0, 3);
+}
+$('#lines').onclick = () => { if (plan.length > 2) allLines(plan[2]); };
+
+// ---------------------------------------------------------------- export and share
+function remember() { try { history.replaceState(null, '', address()); } catch { /* opened from disk */ } }
+$('#exportJson').onclick = () => {
+  const list = [...kept]; if (plan.length > 2 && drop?.reachable) list.push({ a: plan[0], b: plan[1], to: plan[2], name: nearest(plan[2].x, plan[2].y)[0], color: 'flight', plan: drop });
+  if (!list.length) return toast('Make a plan first');
+  const json = Ly.toJSON(list.map(k => ({ ...k, deploy: k.plan.reachable ? (q => ({ x: Math.round(q.x), y: Math.round(q.y) }))(px(U(k.plan.ev.open))) : null })), { version: data.version, precision: step1(), accuracy: P });
+  save(new Blob([JSON.stringify(json, null, 1)], { type: 'application/json' }), 'glidehop-plans.json');
+};
+function save(blob, name) { const a = el('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Saved ' + name); }
+// The picture is drawn from what is on screen: map tiles, layers, pins and lines. Place names are added as text.
+$('#exportPng').onclick = async () => {
+  const box = map.getContainer().getBoundingClientRect(), c = document.createElement('canvas'), k = devicePixelRatio || 1;
+  c.width = box.width * k; c.height = box.height * k;
+  const g = c.getContext('2d'); g.scale(k, k); g.fillStyle = getComputedStyle(map.getContainer()).backgroundColor; g.fillRect(0, 0, box.width, box.height);
+  const place = (node, draw) => { const r = node.getBoundingClientRect(); if (r.width && r.height) draw(r.left - box.left, r.top - box.top, r.width, r.height); };
+  for (const img of map.getContainer().querySelectorAll('.leaflet-tile-pane img, .leaflet-overlay-pane img')) if (img.complete && img.naturalWidth) {
+    g.save(); g.globalAlpha = +getComputedStyle(img).opacity || 1; place(img, (x, y, w, h) => g.drawImage(img, x, y, w, h)); g.restore();
+  }
+  for (const cv of map.getContainer().querySelectorAll('canvas')) place(cv, (x, y, w, h) => g.drawImage(cv, x, y, w, h));
+  for (const svg of map.getContainer().querySelectorAll('svg.leaflet-zoom-animated')) {
+    const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+    await img.decode().catch(() => {}); place(svg, (x, y, w, h) => g.drawImage(img, x, y, w, h));
+  }
+  g.font = '600 13px Onest, sans-serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#0b0c0fcc'; g.fillStyle = '#fff';
+  for (const t of map.getContainer().querySelectorAll('.place:not(.crowd) span, .tag span')) place(t, (x, y, w, h) => { g.strokeText(t.textContent, x + w / 2, y + h / 2 + 4); g.fillText(t.textContent, x + w / 2, y + h / 2 + 4); });
+  g.textAlign = 'left'; g.font = '700 15px Onest, sans-serif'; g.fillStyle = '#ffffffee'; g.strokeText('Glidehop · glidehop.com', 16, box.height - 18); g.fillText('Glidehop · glidehop.com', 16, box.height - 18);
+  c.toBlob(b => b ? save(b, 'glidehop-plan.png') : toast('Could not make the picture'), 'image/png');
+};
+
+// ---------------------------------------------------------------- light and dark
+function theme(light) {
+  document.documentElement.classList.toggle('light', light); store.set('theme', light ? 'light' : 'dark');
+  $('#theme').setAttribute('aria-label', light ? 'Switch to dark look' : 'Switch to light look');
+  document.querySelector('meta[name=theme-color]').content = light ? '#f4f5f7' : '#141416';
+}
+$('#theme').onclick = () => theme(!document.documentElement.classList.contains('light'));
+
 // ---------------------------------------------------------------- panel
 function tab(name) {
   $$('[role=tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === name));
@@ -485,13 +673,17 @@ addEventListener('keydown', e => {
   if (e.key === '/' && document.activeElement !== $('#query')) { e.preventDefault(); fold(false); $('#query').focus(); }
   if (e.key === 'Escape') { $('#query').value = ''; $('#hits').hidden = true; map.closePopup(); if (ring) clearCircle(); }
 });
-function address() { const c = px(map.getCenter()); return '#' + [Math.round(c.x), Math.round(c.y), map.getZoom().toFixed(2)].join('/'); }
-$('#share').onclick = () => navigator.clipboard?.writeText(location.href.split('#')[0] + address()).then(() => toast('Link copied'), () => toast('Could not copy the link'));
+function address() {
+  const c = px(map.getCenter()), list = kept.map(k => ({ a: k.a, b: k.b, to: k.to, name: k.name }));
+  if (plan.length > 2) list.push({ a: plan[0], b: plan[1], to: plan[2] });
+  return '#' + [Math.round(c.x), Math.round(c.y), map.getZoom().toFixed(2)].join('/') + (list.length ? '&p=' + Ly.encode(list) : '');
+}
+$('#share').onclick = () => navigator.clipboard?.writeText(location.href.split('#')[0] + address()).then(() => toast(kept.length || plan.length > 2 ? 'Link with your plans copied' : 'Link copied'), () => toast('Could not copy the link'));
 
 // ---------------------------------------------------------------- start
 document.documentElement.style.setProperty('--sea', '#0b2c5c');
 if (innerWidth <= 720) fold(true);
-const link = location.hash.slice(1).split('/').filter(v => v !== 'br').map(Number);
+const [view, shared] = location.hash.slice(1).split('&p='), link = view.split('/').filter(v => v !== 'br').map(Number);
 map.setMinZoom(-2);
 if (link.length === 3 && link.every(Number.isFinite)) map.setView(ll(link[0], link[1]), link[2], { animate: false }); else home(false);
 map.setMinZoom(Math.min(map.getBoundsZoom(bounds, false, L.point(20, 20)), map.getZoom()) - .25);
@@ -500,4 +692,9 @@ const tiles = L.tileLayer('tiles/br/{z}/{x}/{y}.webp', { bounds, noWrap: true, t
 // A blurred copy of the coast continues past the picture, so the island has no hard border.
 L.imageOverlay('tiles/br/edge.webp', L.latLngBounds(ll(-2048, 4096), ll(4096, -2048)), { interactive: false }).addTo(map);
 buildPins(); zoomLook(); declutter(); step();
+$('#minChance').oninput = buildPins;
+theme(store.get('theme', 'dark') === 'light');
+setHeat(store.get('heat', '')); setRelief(!!store.get('relief', false));
+// Plans from a shared link: all but the last are kept side by side, the last one is the open plan.
+if (shared) { const list = Ly.decode(shared); list.slice(0, -1).forEach(keep); const last = list.at(-1); if (last) { tab('plan'); plan = [last.a, last.b, last.to]; drawPlan(); step(); } }
 map.on('moveend', () => { try { history.replaceState(null, '', address()); } catch { /* opened from disk */ } });
