@@ -25,16 +25,40 @@ const I = window.Island, isle = I.create(data, GLIDEHOP_TERRAIN, D), relief = is
 for (const k in kinds) { sprite[k] = new Image(); sprite[k].src = I.picture(k); }
 
 // ---------------------------------------------------------------- map
-const dense = devicePixelRatio > 1.25;
-// One extra pixel per tile, so no hairlines show at in-between zoom levels.
-L.GridLayer.include({ _initTile: (old => function (tile) {
-  old.call(this, tile);
-  const s = this.getTileSize(); tile.style.width = s.x + 1 + 'px'; tile.style.height = s.y + 1 + 'px';
-})(L.GridLayer.prototype._initTile) });
+const manifest=window.GLIDEHOP_TILES;
+if(!manifest || manifest.version!==data.version || manifest.tileSize!==256)throw Error('Missing matching BR tile manifest');
+const nativeMax=manifest.maxNativeZoom;
+const dense=devicePixelRatio>=1.5, offset=dense?1:0;
+const tileRoot='tiles/br/'+manifest.folder+'/';
+function tileURL(z,x,y){
+  const level=manifest.levels[z];
+  return tileRoot+(level.ocean.includes(x+'/'+y)?'ocean':[z,x,y].join('/'))+'.'+manifest.format;
+}
+// Preserve Leaflet's grid bookkeeping. Only the integer grid selection changes.
+// _setZoomTransforms must receive the real fractional zoom, not the selected level.
+const SharpTiles=L.TileLayer.extend({
+  getTileUrl(c){return tileURL(c.z+offset,c.x,c.y);},
+  _setView(center,zoom,noPrune,noUpdate){
+    const target=this._clampZoom(Math.ceil(zoom-1e-8));
+    if(!noUpdate || this.options.updateWhenZooming && target!==this._tileZoom){
+      this._tileZoom=target;
+      this._updateLevels();this._resetGrid();this._update(center);
+      if(!noPrune)this._pruneTiles();
+      this._noPrune=!!noPrune;
+    }
+    this._setZoomTransforms(center,zoom);
+  },
+  _pruneTiles(){
+    if(!this._map)return;
+    // Keep parent and child substitutes during a level transition.
+    if(this._loading && Object.keys(this._tiles).length<384)return;
+    L.GridLayer.prototype._pruneTiles.call(this);
+  }
+});
 // Leaflet stretches pins and lines while zooming and redraws them afterwards. Redraw every frame, so they keep their size.
 L.Renderer.include({ _onZoom() { this._reset(); } });
 const renderer = L.canvas({ padding: .4 });
-const map = L.map('map', { crs: L.CRS.Simple, zoomControl: false, attributionControl: false, zoomSnap: 0, zoomDelta: 1, scrollWheelZoom: false, maxZoom: 7.4, minZoom: 0,
+const map = L.map('map', { crs: L.CRS.Simple, zoomControl: false, attributionControl: false, zoomSnap: 0, zoomDelta: 1, scrollWheelZoom: false, maxZoom: nativeMax + 1, minZoom: 0,
   maxBoundsViscosity: .7, renderer, fadeAnimation: !CALM, zoomAnimation: !CALM, inertiaDeceleration: 2600 }).setView([-128, 128], 1);
 map.createPane('flight').style.zIndex = 560;
 map.createPane('labels').style.zIndex = 640;
@@ -648,10 +672,13 @@ $('#hideFound').onchange = buildPins;
 $('#motion').checked = !CALM;
 $('#motion').onchange = e => {
   CALM = !e.target.checked; store.set('motion', !CALM); document.body.classList.toggle('calm', CALM);
+  map.options.fadeAnimation=map._fadeAnimated=!CALM && L.Browser.any3d;
+  map.getContainer().classList.toggle('leaflet-fade-anim',map._fadeAnimated);
+  map.options.zoomAnimation=!CALM;
   if (plan.length > 2) route(true);
 };
-$('#zin').onclick = () => map.zoomIn(1);
-$('#zout').onclick = () => map.zoomOut(1);
+$('#zin').onclick = () => map.zoomIn(1,{animate:!CALM});
+$('#zout').onclick = () => map.zoomOut(1,{animate:!CALM});
 $('#home').onclick = () => home();
 $('#clear').onclick = clearPlan;
 $('#example').onclick = () => {
@@ -688,7 +715,29 @@ map.setMinZoom(-2);
 if (link.length === 3 && link.every(Number.isFinite)) map.setView(ll(link[0], link[1]), link[2], { animate: false }); else home(false);
 map.setMinZoom(Math.min(map.getBoundsZoom(bounds, false, L.point(20, 20)), map.getZoom()) - .25);
 map.setMaxBounds(bounds.pad(1.1)); // wide enough to centre the island beside the panel
-const tiles = L.tileLayer('tiles/br/{z}/{x}/{y}.webp', { bounds, noWrap: true, tileSize: dense ? 128 : 256, zoomOffset: dense ? 1 : 0, minNativeZoom: 0, maxNativeZoom: dense ? 4 : 5, minZoom: -2, maxZoom: 8, keepBuffer: 5, updateInterval: 60 }).addTo(map);
+const basePane=map.createPane('baseMap');basePane.style.zIndex=180;basePane.style.pointerEvents='none';
+const overview=L.imageOverlay(tileURL(0,0,0),bounds,{pane:'baseMap',interactive:false}).addTo(map);
+const tiles=new SharpTiles('',{bounds,noWrap:true,tileSize:dense?128:256,zoomOffset:offset,
+  minNativeZoom:-offset,maxNativeZoom:nativeMax-offset,minZoom:-2,maxZoom:nativeMax+1,
+  keepBuffer:6,updateInterval:50,updateWhenZooming:true}).addTo(map);
+const warmed=new Map();
+function warmTiles(){
+  const zoom=map.getZoom()+offset, z=Math.ceil(zoom-1e-8)+1;
+  if(z>nativeMax || z<1 || z-zoom>1.3)return;
+  const n=2**z,box=map.getBounds(),nw=map.project(box.getNorthWest(),z).divideBy(256).floor(),
+    se=map.project(box.getSouthEast(),z).divideBy(256).floor();
+  const candidates=[],c=map.project(map.getCenter(),z).divideBy(256);
+  for(let x=Math.max(0,nw.x);x<=Math.min(n-1,se.x);x++)
+    for(let y=Math.max(0,nw.y);y<=Math.min(n-1,se.y);y++)
+      candidates.push([Math.hypot(x+.5-c.x,y+.5-c.y),x,y]);
+  for(const [,x,y] of candidates.sort((a,b)=>a[0]-b[0]).slice(0,24)){
+    const url=tileURL(z,x,y);if(warmed.has(url))continue;
+    const im=new Image();im.fetchPriority='low';im.decoding='async';im.src=url;warmed.set(url,im);
+    if(warmed.size>64)warmed.delete(warmed.keys().next().value);
+  }
+}
+map.on('moveend',warmTiles);
+tiles.on('load',()=>{if(!tiles._noPrune)tiles._pruneTiles();warmTiles();});
 // A blurred copy of the coast continues past the picture, so the island has no hard border.
 L.imageOverlay('tiles/br/edge.webp', L.latLngBounds(ll(-2048, 4096), ll(4096, -2048)), { interactive: false }).addTo(map);
 buildPins(); zoomLook(); declutter(); step();
