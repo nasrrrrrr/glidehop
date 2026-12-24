@@ -13,6 +13,8 @@
 </head>
 <body>
 <div id="map" aria-label="Island map"></div>
+<div id="busy" role="status" aria-label="Loading the map" hidden></div>
+<div id="tileInfo" hidden></div>
 
 <div id="top">
   <form id="search" role="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.500 4.500"/></svg><input id="query" type="search" placeholder="Find a place" aria-label="Find a place" autocomplete="off" spellcheck="false"><kbd>/</kbd></form>
@@ -45,6 +47,7 @@
     <label class="switch"><input type="checkbox" id="names" checked><span></span>Place names</label>
     <label class="switch"><input type="checkbox" id="hideFound"><span></span>Hide looted spots</label>
     <label class="switch"><input type="checkbox" id="motion" checked><span></span>Animations</label>
+    <label class="switch"><input type="checkbox" id="info"><span></span>Zoom and tile info</label>
     <p class="note" id="source"></p>
   </section>
   <section data-pane="layers" hidden>

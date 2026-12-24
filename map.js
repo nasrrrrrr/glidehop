@@ -738,6 +738,23 @@ function warmTiles(){
 }
 map.on('moveend',warmTiles);
 tiles.on('load',()=>{if(!tiles._noPrune)tiles._pruneTiles();warmTiles();});
+// A thin moving line while sharper pictures load. It waits a moment, so quick loads do not flicker.
+let busyTimer;
+const busy=on=>{clearTimeout(busyTimer);if(on)busyTimer=setTimeout(()=>$('#busy').hidden=false,250);else $('#busy').hidden=true;};
+tiles.on('loading',()=>busy(true)).on('load',()=>busy(false));if(tiles.isLoading())busy(true);
+// Zoom and tile under the pointer, or in the middle of the screen on a phone. Off until it is switched on, also with T.
+let pointer=null;
+function tileInfo(){
+  if($('#tileInfo').hidden)return;
+  const z=Math.max(0,Math.min(nativeMax,Math.ceil(map.getZoom()+offset-1e-8))),at=pointer?map.containerPointToLatLng(pointer):map.getCenter(),
+    t=map.project(at,z).divideBy(256).floor(),inside=[t.x,t.y].every(v=>v>=0&&v<2**z);
+  $('#tileInfo').replaceChildren(el('b','Zoom '+map.getZoom().toFixed(1)),el('span',inside?'Tile '+[z,t.x,t.y].join('/'):'Outside the map'),el('span','Detail '+z+' of '+nativeMax));
+}
+function showInfo(on){$('#info').checked=on;$('#tileInfo').hidden=!on;store.set('info',on);tileInfo();}
+$('#info').onchange=e=>showInfo(e.target.checked);
+addEventListener('keydown',e=>{if(e.key.toLowerCase()==='t'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest('input:not([type=checkbox]),select'))showInfo($('#tileInfo').hidden);});
+map.on('move zoom',tileInfo).on('mousemove',e=>{pointer=e.containerPoint;tileInfo();}).on('mouseout',()=>{pointer=null;tileInfo();});
+showInfo(store.get('info',false));
 // A blurred copy of the coast continues past the picture, so the island has no hard border.
 L.imageOverlay('tiles/br/edge.webp', L.latLngBounds(ll(-2048, 4096), ll(4096, -2048)), { interactive: false }).addTo(map);
 buildPins(); zoomLook(); declutter(); step();
