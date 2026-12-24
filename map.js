@@ -238,7 +238,7 @@ map.on('zoomend', declutter);
 const hideNames = p => placeLayer.eachLayer(m => m.getElement()?.classList.toggle('under', !!p && between(m.spot, p.x, p.y) * mpp < 40));
 
 // ---------------------------------------------------------------- flight colours, shared by the map, the side view and the steps
-const DARK = I.DARK, state = { dive: ['Dive', I.COLORS.dive], open: ['Glider and cut', I.COLORS.open], cut: ['Glider and cut', I.COLORS.cut], catch: ['Landing', I.COLORS.catch] };
+const DARK = I.DARK, state = { dive: ['Dive', I.COLORS.dive], open: ['Glide', I.COLORS.open], cut: ['Glider cut', I.COLORS.cut], catch: ['Landing', I.COLORS.catch] };
 // Draws a traced flight on the map, one colour per state.
 function drawTrace(trace, from, to, put) {
   const len = Math.hypot(to.x - from.x, to.y - from.y) || 1, at = s => U({ x: from.x + (to.x - from.x) * s / len, y: from.y + (to.y - from.y) * s / len });
@@ -248,7 +248,7 @@ function drawTrace(trace, from, to, put) {
 function sideView(trace) { const f = el('figure'); f.innerHTML = I.sideView(trace); f.append(el('figcaption', 'Side view. Heights near the ground are stretched')); return f; }
 function legend() {
   const l = el('div', null, 'legend');
-  for (const k of ['dive', 'open', 'catch']) { const s = el('span', state[k][0]); s.style.setProperty('--c', state[k][1]); l.append(s); }
+  for (const k of ['dive', 'open', 'cut', 'catch']) { const s = el('span', state[k][0]); s.style.setProperty('--c', state[k][1]); l.append(s); }
   return l;
 }
 // Where to be at each moment that matters.
@@ -306,12 +306,12 @@ function drawCircle(movePin = true) {
       put(arc, null, { color: DARK, weight: 11, opacity: .45, lineCap: 'butt' });
       put(arc, null, { color: state.dive[1], weight: 7, opacity: .95 - .75 * u, lineCap: 'butt' });
     }
-    for (const k of ['open', 'cut', 'catch']) { const color = state[k][1], l = loop(k); put(l, null, { color: DARK, weight: 7, opacity: .55 }); put(l, null, { color, weight: 3.5, ...(k === 'cut' ? { dashArray: '2 8' } : {}) }); }
+    for (const k of ['open', 'cut', 'catch']) { const color = I.mark(k), l = loop(k); put(l, null, { color: DARK, weight: 7, opacity: .55 }); put(l, null, { color, weight: 3.5, ...(k === 'cut' ? { dashArray: '2 8' } : {}) }); }
     const tagAt = (at, text, color) => { const s = el('span', text); s.style.setProperty('--c', color); ringTags.push(L.marker(at, { pane: 'labels', interactive: false, keyboard: false, icon: L.divIcon({ className: 'tag', html: s }) }).addTo(map)); };
     tagAt(U(best.from), 'Fastest ' + secs(best.time), state.dive[1]);
   }
   const f = flightFrom(ring.angle); ring.flight = f;
-  if (f.trace) { drawTrace(f.trace, f.from, ring.to, put); for (const k of ['open', 'cut', 'catch']) if (f.ev[k]) ringLines.push(L.circleMarker(U(f.ev[k]), { renderer: vector, interactive: false, radius: 6, color: '#fff', weight: 2.5, fillColor: state[k][1], fillOpacity: 1 }).addTo(map)); }
+  if (f.trace) { drawTrace(f.trace, f.from, ring.to, put); for (const k of ['open', 'cut', 'catch']) if (f.ev[k]) ringLines.push(L.circleMarker(U(f.ev[k]), { renderer: vector, interactive: false, radius: 6, color: '#fff', weight: 2.5, fillColor: I.mark(k), fillOpacity: 1 }).addTo(map)); }
   else put(U(f.from), U(ring.to), { color: '#c9c9d1', weight: 4, dashArray: '4 10' });
   ringLines.push(L.circleMarker(ll(ring.spot.x, ring.spot.y), { renderer: vector, interactive: false, radius: 9, color: '#fff', weight: 4, fillColor: '#2f6bff', fillOpacity: 1 }).addTo(map));
   if (movePin) handle.setLatLng(U(f.from));
